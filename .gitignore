@@ -11,5 +11,8 @@ settings.json
 .phone_lens
 snapshots/
 
+# Voice lines: your recordings are yours; the generated ones are re-made automatically
+voices/
+
 # Downloaded model (see README: Setup)
 models/*.task

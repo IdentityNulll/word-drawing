@@ -57,19 +57,20 @@ def set_last_camera(camera: str) -> None:
 
 # --- app-wide (drawing look and feel) --------------------------------------------------------------
 
-def app_get(key: str, default):
-    return _load().get("app", {}).get(key, default)
+def app_get(key: str, default, section: str = "app"):
+    """section: "app" = the drawing app, "gojo" = the Gojo effects app, ..."""
+    return _load().get(section, {}).get(key, default)
 
 
-def app_put(key: str, value) -> None:
+def app_put(key: str, value, section: str = "app") -> None:
     data = _load()
-    data.setdefault("app", {})[key] = value
+    data.setdefault(section, {})[key] = value
     _save(data)
 
 
-def reset_app() -> None:
+def reset_app(section: str = "app") -> None:
     data = _load()
-    data.pop("app", None)
+    data.pop(section, None)
     _save(data)
 
 

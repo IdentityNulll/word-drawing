@@ -39,6 +39,67 @@ class Hand:
     def pinch_point(self) -> np.ndarray:
         return (self.points[THUMB_TIP] + self.points[INDEX_TIP]) / 2
 
+    # --- finger signs ---------------------------------------------------------------------------
+
+    def extended(self, finger: str) -> bool:
+        """A finger counts as straight when its tip is clearly further from the wrist than its middle
+        joint. Works whichever way the hand points, and at any distance from the camera."""
+        tip, joint = FINGER_JOINTS[finger]
+        wrist = self.points[WRIST]
+        return float(np.linalg.norm(self.points[tip] - wrist)) > 1.12 * float(np.linalg.norm(self.points[joint] - wrist))
+
+    @property
+    def two_finger_sign(self) -> bool:
+        """Index + middle straight, ring + pinky curled (thumb can do anything)."""
+        return (self.extended("index") and self.extended("middle")
+                and not self.extended("ring") and not self.extended("pinky"))
+
+    @property
+    def open_palm(self) -> bool:
+        return all(self.extended(f) for f in ("index", "middle", "ring", "pinky"))
+
+    def tip(self, finger: str) -> np.ndarray:
+        return self.points[FINGER_JOINTS[finger][0]]
+
+    def direction(self, finger: str) -> np.ndarray:
+        """Unit vector the finger points along (middle joint -> tip)."""
+        tip, joint = FINGER_JOINTS[finger]
+        v = self.points[tip] - self.points[joint]
+        return v / max(float(np.linalg.norm(v)), 1e-3)
+
+    @property
+    def others_curled(self) -> bool:
+        """Ring + pinky folded: the hand is making a sign, not just open."""
+        return not self.extended("ring") and not self.extended("pinky")
+
+    @property
+    def sign_point(self) -> np.ndarray:
+        """Just past the index + middle fingertips: where an orb sits."""
+        tips = (self.points[INDEX_TIP] + self.points[MIDDLE_TIP]) / 2
+        knuckles = (self.points[5] + self.points[MIDDLE_MCP]) / 2
+        return tips + (tips - knuckles) * 0.25
+
+
+# finger: (tip, middle joint) landmark numbers
+FINGER_JOINTS = {"index": (8, 6), "middle": (12, 10), "ring": (16, 14), "pinky": (20, 18)}
+MIDDLE_TIP = 12
+
+
+class Hold:
+    """Debounce a yes/no signal: on after `on` frames in a row, off after `off` frames in a row.
+    Stops a sign flickering on/off when the tracking wobbles for a frame."""
+
+    def __init__(self, on: int = 3, off: int = 5) -> None:
+        self.on_frames, self.off_frames = on, off
+        self.active = False
+        self._count = 0
+
+    def update(self, value: bool) -> bool:
+        self._count = self._count + 1 if value != self.active else 0
+        if self._count >= (self.on_frames if value else self.off_frames):
+            self.active, self._count = value, 0
+        return self.active
+
 
 class HandTracker:
     """live=False: detect() waits for the result (exact, for processing video files).
@@ -66,6 +127,7 @@ class HandTracker:
         self._landmarker = vision.HandLandmarker.create_from_options(options)
         self._detect_width = detect_width
         self._last_ts = -1
+        self.result_ts = -1  # timestamp (ms) of the frame the newest hands came from
 
     def _on_result(self, result, _image, ts: int) -> None:
         size = self._sizes.pop(ts, None)
@@ -73,6 +135,7 @@ class HandTracker:
             self._sizes.pop(old, None)
         if size is not None:
             self._latest = self._to_hands(result, *size)
+            self.result_ts = ts
 
     def detect(self, frame_bgr: np.ndarray, t_ms: float) -> list[Hand]:
         h, w = frame_bgr.shape[:2]
@@ -87,6 +150,7 @@ class HandTracker:
             self._sizes[ts] = (w, h)
             self._landmarker.detect_async(image, ts)
             return self._latest
+        self.result_ts = ts
         return self._to_hands(self._landmarker.detect_for_video(image, ts), w, h)
 
     @staticmethod
