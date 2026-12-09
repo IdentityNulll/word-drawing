@@ -31,16 +31,21 @@ def _lowpass(x: np.ndarray, taps: int) -> np.ndarray:
 
 class Synth:
     def __init__(self) -> None:
-        self.levels = {"blue": 0.0, "red": 0.0, "purple": 0.0}  # targets, set by the app
+        # continuous sounds, 0..1, set by the app every frame:
+        #   blue / red / purple: Gojo orbs;  drone: Sandevistan heartbeat;  motion: wind-swish of movement
+        self.levels = {"blue": 0.0, "red": 0.0, "purple": 0.0, "drone": 0.0, "motion": 0.0}
         self._cur = dict(self.levels)
         self.volume = 0.7
         self.enabled = True
-        self._phase = np.zeros(8)
+        self._phase = np.zeros(12)
+        self._noise_tail = np.zeros(64)  # carries the motion-noise filter across blocks
         self._shots: list = []
         self._lock = threading.Lock()
         self._rng = np.random.default_rng()
         self.boom = self._make_boom() * 1.4  # louder: it saturates a little, like a real boom
         self.whoosh = self._make_whoosh()
+        self.slow_in = self._make_slow_in()
+        self.slow_out = self._make_slow_out()
         self.error = None
         try:
             import sounddevice as sd
@@ -70,6 +75,29 @@ class Synth:
         tone = np.sin(_sweep(380, 90, 0.6)) * np.exp(-t * 6)
         buf = 0.6 * airy + 0.6 * tone
         return (buf / np.abs(buf).max() * 0.7).astype(np.float32)
+
+    def _make_slow_in(self) -> np.ndarray:
+        """Time stops: a rush that sucks in, then a deep falling 'whoooom' with a thump."""
+        rush_n, tail_n = int(SR * 0.35), int(SR * 1.6)
+        t = np.arange(rush_n) / SR
+        noise = self._rng.normal(0, 1, rush_n)
+        rush = (noise - _lowpass(noise, 6)) * (t / t[-1]) ** 3                      # reverse-swell hiss
+        t2 = np.arange(tail_n) / SR
+        fall = np.sin(_sweep(260, 32, 1.6)) * np.exp(-t2 * 1.4)                      # pitch dropping away
+        sub = np.sin(2 * np.pi * 45 * t2) * np.exp(-t2 * 4)                          # thump
+        rumble = _lowpass(self._rng.normal(0, 1, tail_n), 80) * 4 * np.exp(-t2 * 2)
+        buf = np.concatenate([0.5 * rush, 0.8 * fall + 0.7 * sub + 0.4 * rumble])
+        return (buf / np.abs(buf).max() * 0.95).astype(np.float32)
+
+    def _make_slow_out(self) -> np.ndarray:
+        """Time restarts: a quick rising sweep and a bright snap."""
+        n = int(SR * 0.55)
+        t = np.arange(n) / SR
+        rise = np.sin(_sweep(45, 700, 0.55)) * np.minimum(1, t * 8) * np.exp(-np.maximum(0, t - 0.4) * 25)
+        noise = self._rng.normal(0, 1, n)
+        snap = (noise - _lowpass(noise, 4)) * np.exp(-np.abs(t - 0.42) * 60)
+        buf = 0.8 * rise + 0.6 * snap
+        return (buf / np.abs(buf).max() * 0.8).astype(np.float32)
 
     def play(self, buf: np.ndarray) -> None:
         with self._lock:
@@ -103,6 +131,18 @@ class Synth:
             if purple.max() > 1e-3:  # Purple charging: a rising whine
                 ph = self._osc(5, 80 + 520 * purple ** 2, frames)
                 out += purple * (0.35 * np.sin(ph) + 0.18 * np.sin(2.01 * ph))
+            drone, motion = self._ramp("drone", frames), self._ramp("motion", frames)
+            if drone.max() > 1e-3:  # Sandevistan: low hum + a slow double-thump heartbeat
+                beat = (self._osc(6, 1.05, frames) / (2 * np.pi)) % 1          # position in the heartbeat
+                env = np.exp(-((beat - 0.05) / 0.035) ** 2) + 0.65 * np.exp(-((beat - 0.24) / 0.035) ** 2)
+                hum = 0.32 * np.sin(self._osc(7, 41, frames)) + 0.12 * np.sin(self._osc(8, 82.3, frames))
+                shimmer = 0.04 * np.sin(self._osc(9, 1320, frames)) * (0.5 + 0.5 * np.sin(self._osc(10, 0.3, frames)))
+                out += drone * (hum + 0.9 * env * np.sin(self._osc(11, 52, frames)) + shimmer)
+            if motion.max() > 1e-3:  # wind-like swish that follows how fast you move
+                noise = np.concatenate([self._noise_tail, self._rng.normal(0, 1, frames)])
+                swish = _lowpass(noise, 14)[len(self._noise_tail):]
+                self._noise_tail = noise[-len(self._noise_tail):]
+                out += motion * 2.2 * swish
             with self._lock:
                 for shot in self._shots:
                     buf, pos = shot

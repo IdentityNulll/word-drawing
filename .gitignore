@@ -16,3 +16,4 @@ voices/
 
 # Downloaded model (see README: Setup)
 models/*.task
+models/*.tflite

@@ -1,6 +1,8 @@
 """Webcam helpers shared by every effect: open the camera fast, and clean up the picture."""
 
+import fcntl
 import os
+import struct
 import sys
 
 # Don't set QT_QPA_PLATFORM here: forcing "xcb" stops OpenCV's bundled Qt from creating windows at
@@ -24,7 +26,30 @@ def quiet_native_logs() -> None:
     sys.stderr = os.fdopen(terminal, "w", buffering=1)
 
 
-def open_camera(source: int | str = 0, width: int = 1280, height: int = 720, fps: int = 30) -> cv2.VideoCapture:
+_VIDIOC_S_CTRL = 0xC008561C              # Linux camera control ioctl
+_EXPOSURE_AUTO_PRIORITY = 0x009A0903     # "may the camera slow down to expose longer?"
+
+
+def set_smooth(index: int, smooth: bool) -> bool:
+    """smooth=True: keep the full frame rate in low light (darker picture, but steady 30 fps).
+    smooth=False: let the camera drop to ~10 fps in the dark to get a brighter picture.
+    Measured on the laptop camera in a dim room: 10 fps -> 30 fps. Ignored by cameras without it
+    (like the phone's virtual camera)."""
+    try:
+        fd = os.open(f"/dev/video{index}", os.O_RDWR)
+    except OSError:
+        return False
+    try:
+        fcntl.ioctl(fd, _VIDIOC_S_CTRL, struct.pack("Ii", _EXPOSURE_AUTO_PRIORITY, 0 if smooth else 1))
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
+def open_camera(source: int | str = 0, width: int = 1280, height: int = 720, fps: int = 30,
+                smooth: bool = True) -> cv2.VideoCapture:
     """Open a camera.
 
     source can be:
@@ -53,6 +78,7 @@ def open_camera(source: int | str = 0, width: int = 1280, height: int = 720, fps
     # 2 buffers: the camera fills one while we read the other. With only 1 it has to skip every
     # other frame (measured: 15 fps instead of 30); more than 2 would only add lag.
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 2)
+    set_smooth(index, smooth)
     return cap
 
 

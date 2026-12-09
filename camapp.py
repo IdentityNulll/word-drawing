@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 
 import settings
-from camera import Cleaner, describe, open_camera
+from camera import Cleaner, describe, open_camera, set_smooth
 from picker import WINDOW, window_closed
 from ui import ACCENT, text
 
@@ -41,7 +41,7 @@ class CameraFeed:
     def __init__(self, source: str, cam, args=None, headless: bool = False) -> None:
         self.source, self.cam, self.headless = source, cam, headless
         self.is_file = Path(source).is_file()
-        self.cap = cv2.VideoCapture(source) if self.is_file else open_camera(source)  # RuntimeError if not
+        self.cap = cv2.VideoCapture(source) if self.is_file else open_camera(source, smooth=cam.smooth() if cam else True)  # RuntimeError if not
         self.file_fps = (self.cap.get(cv2.CAP_PROP_FPS) or 30.0) if self.is_file else None
         self.frame_no = 0
         self.cleaner = Cleaner()
@@ -61,6 +61,7 @@ class CameraFeed:
         no_mirror = bool(getattr(a, "no_mirror", False))
         self.mirror = False if (no_mirror or self.is_file) else (cam.mirror() if cam else True)
         self.clean = bool(getattr(a, "clean", False)) or (cam.clean() if cam else False)
+        self.smooth = cam.smooth() if cam else True
 
     def set(self, key: str, value) -> None:
         setattr(self, key, value)
@@ -117,7 +118,7 @@ class CameraFeed:
             else:
                 time.sleep(0.7)
             try:
-                self.cap = open_camera(self.source)
+                self.cap = open_camera(self.source, smooth=self.smooth)
             except RuntimeError:
                 pass
 
@@ -155,6 +156,10 @@ class CameraFeed:
         if panel.toggle("Haze clean-up", self.clean):
             self.set("clean", not self.clean)
             toast.show(f"Clean-up {'on' if self.clean else 'off'}")
+        if not self.is_phone and not self.is_file and panel.toggle("Smooth in low light", self.smooth):
+            self.set("smooth", not self.smooth)
+            set_smooth(int(self.source), self.smooth)
+            toast.show("Full 30 fps, darker picture" if self.smooth else "Brighter picture, may drop to ~10 fps")
         return changed
 
     def handle_key(self, k: int, toast: Toast) -> bool:

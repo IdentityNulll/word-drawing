@@ -11,6 +11,7 @@ Linux, with [uv](https://docs.astral.sh/uv/):
 uv sync
 mkdir -p models
 curl -4 -L -o models/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
+curl -4 -L -o models/selfie_segmenter.tflite https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
 uv run draw.py
 ```
 
@@ -109,6 +110,23 @@ darken the room, which finger is Blue, orb size, plus the camera settings. Keys:
 
 Good light matters: in a dark room the camera can't see your fingers well.
 
+## Sandevistan: stop time, leave afterimages
+
+```bash
+uv run sandevistan.py
+```
+
+1. **Pinch with both hands** and pull them apart: a box appears between your fingers
+   (red while it's too small, green when it's big enough)
+2. **Let go**: time stops (a deep "whoooom"). Outside the box the picture freezes and fades;
+   inside you stay live, on a green screen, and every move leaves **coloured afterimages** of you
+   (cyan, blue, purple, red, pink, ...). A heartbeat drone plays, plus a swish when you move fast
+3. **Pinch both hands again** to resize the box; shrink it and let go to close it (time restarts)
+
+`Space` puts the effect on the whole screen without a box (no hands needed); `c` closes it.
+The settings panel (`Tab`) has: background (green / room / dark), trail length, trail spacing,
+freeze outside on/off, sound volume, plus the camera settings. `d` shows the body cut-out.
+
 ## Files
 
 | File | What it does |
@@ -119,9 +137,11 @@ Good light matters: in a dark room the camera can't see your fingers well.
 | `draw.py` | the pinch-to-draw app |
 | `gojo.py` | Gojo's Blue / Red / Hollow Purple |
 | `gojo_fx.py` | orbs, sparks, video bending, shockwaves, flash, shake |
-| `sound.py` | generated sound: orb hums, charge-up, boom |
+| `sound.py` | generated sound: orb hums, charge-up, boom, time-stop whoom, heartbeat drone |
 | `voices.py` | voice lines: your recordings, or a generated voice |
 | `record_voice.py` | record your own voice lines |
+| `sandevistan.py` | the Sandevistan time-stop + afterimage trail |
+| `segment.py` | body cut-out (MediaPipe selfie segmentation) |
 | `camapp.py` | camera handling shared by the effect apps |
 | `ui.py` | the clickable settings panel |
 | `picker.py` | finds cameras (laptop / phone / external) and the picker window |

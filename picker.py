@@ -67,6 +67,10 @@ class CameraInfo:
     def mirror(self) -> bool:
         return settings.get(self.key, "mirror", True)
 
+    def smooth(self) -> bool:
+        """Keep 30 fps in low light (vs. a brighter but ~10 fps picture)."""
+        return settings.get(self.key, "smooth", True)
+
 
 def list_cameras() -> list[CameraInfo]:
     cams = []
