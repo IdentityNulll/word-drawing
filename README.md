@@ -127,6 +127,26 @@ uv run sandevistan.py
 The settings panel (`Tab`) has: background (green / room / dark), trail length, trail spacing,
 freeze outside on/off, sound volume, plus the camera settings. `d` shows the body cut-out.
 
+## Spells: draw a shape, cast a spell
+
+```bash
+uv run spells.py
+uv run spells.py --demo     # no hands needed: it draws and casts every spell by itself
+```
+
+Pinch to draw with a gold pen, let go to cast:
+
+| Draw | Spell |
+|---|---|
+| circle | Fire ring: flames erupt along the circle |
+| zigzag | Lightning: bolts strike down from the top, with thunder |
+| triangle | Shield: a glowing hexagon barrier |
+| straight line | Wind slash: a crescent blade flies along the line |
+| square | Ice: frost crystals, frozen screen edges |
+| anything else | fizzle |
+
+Keys `1`-`5` cast each spell without drawing. `d` (shape info) prints why a shape was recognised.
+
 ## Files
 
 | File | What it does |
@@ -141,6 +161,9 @@ freeze outside on/off, sound volume, plus the camera settings. `d` shows the bod
 | `voices.py` | voice lines: your recordings, or a generated voice |
 | `record_voice.py` | record your own voice lines |
 | `sandevistan.py` | the Sandevistan time-stop + afterimage trail |
+| `spells.py` | draw-a-shape spells |
+| `shapes.py` | shape recogniser (circle / triangle / square / zigzag / line) |
+| `spells_fx.py` | spell effects + their sounds |
 | `segment.py` | body cut-out (MediaPipe selfie segmentation) |
 | `camapp.py` | camera handling shared by the effect apps |
 | `ui.py` | the clickable settings panel |
