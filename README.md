@@ -155,6 +155,9 @@ uv run force.py
 
 Glowing balls float around and bounce off the edges and each other (with a thump: bigger balls
 sound deeper, harder hits louder).
+- **touch**: your fingertips and palm are solid (the small grey rings): poke, nudge, roll and
+  flick balls
+- **pinch** a ball to pick it up and carry it; let go while moving to throw it
 - **open palm**: push. A force field blows nearby balls away; swat at them to hit harder
 - **fist**: pull. Balls get sucked in, caught (up to 8) and orbit your fist on tethers
 - **open the fist while moving**: throw the caught balls that way

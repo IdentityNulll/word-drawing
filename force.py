@@ -1,6 +1,8 @@
 """Force push and pull: glowing balls you push away with an open palm, pull in with a fist,
 and throw by opening your fist while moving your hand.
 
+  touch       your fingertips and palm are solid: poke, nudge, roll and flick the balls
+  pinch       pinch a ball to pick it up and carry it; let go while moving to throw it
   open palm   PUSH: a force field blows nearby balls away (swat to hit harder)
   fist        PULL: balls are sucked toward your fist, then caught and orbit it
   open it     THROW: the caught balls fly off in the direction your hand is moving
@@ -17,6 +19,7 @@ Keys:  Space more balls   c reset balls   g gravity   b bounce off your body   T
 import argparse
 import math
 import time
+from collections import deque
 from pathlib import Path
 
 import cv2
@@ -26,7 +29,7 @@ import settings
 from camapp import CameraFeed, Toast, set_fullscreen
 from camera import quiet_native_logs
 from gojo_fx import Layers, _dim, _pt, draw_ring
-from hands import CONNECTIONS, HandTracker, Hold
+from hands import CONNECTIONS, HandTracker, Hold, Pinch
 from neon import draw_skeleton
 from picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
 from sound import SR, Synth, _sweep
@@ -45,6 +48,10 @@ PUSH_RANGE, PUSH_FORCE = 3.4, 2600.0   # range in hand sizes, acceleration in px
 PULL_RANGE, PULL_FORCE = 4.5, 2200.0
 CATCH = 1.1                            # caught when this close to the fist (hand sizes)
 MAX_HELD = 8
+TIPS = (4, 8, 12, 16, 20)              # thumb .. pinky fingertips: solid when touching balls
+TIP_SIZE, PALM_SIZE = 0.14, 0.45       # their radius, in hand sizes
+PINCH_REACH = 0.7                      # a pinch picks up a ball this close (hand sizes, beyond its edge)
+HAND_BOUNCE = 0.5                      # hands are soft: balls bounce off them less than off walls
 
 
 class Balls:
@@ -85,7 +92,17 @@ class HandForce:
         self.prev = None  # (center, t) at the last new detection
         self.size = 90.0
         self.last_seen = 0.0
-        self.mode = "none"  # "push" / "pull" / "none"
+        self.mode = "none"  # "push" / "pull" / "pinch" / "none"
+        self.pts = None                         # the 21 landmarks now
+        self.pvel = np.zeros((21, 2), np.float32)  # and how fast each one moves
+        self.prev_pts = None
+        self.pinch = Pinch()
+        self.pinch_point = None
+        self.grab = None                        # index of the ball held by a pinch
+        self.ratio = 1.0                        # thumb-index gap / hand size (small = pinching)
+        self.carry_vel = np.zeros(2, np.float32)  # hand speed while carrying
+        self.carry_hist = deque(maxlen=4)       # recent carry speeds: the throw uses the oldest,
+                                                # from before your fingers started opening
 
 
 def palm_center(hand) -> np.ndarray:
@@ -101,6 +118,8 @@ class Physics:
         self.last_result = -1
 
     def reset(self, n: int, w: int, h: int) -> None:
+        for hf in self.hands.values():
+            hf.grab = None
         self.balls.clear()
         self.balls.spawn(n, w, h, self.rng)
 
@@ -115,26 +134,43 @@ class Physics:
             hf = self.hands.setdefault(hand.label, HandForce())
             hf.last_seen = t
             hf.size = 0.8 * hf.size + 0.2 * hand.size
-            c = palm_center(hand)
-            if new:
-                if hf.prev is not None:
-                    p0, t0 = hf.prev
-                    v = (c - p0) / max(result_ts / 1000 - t0, 1e-3)
-                    hf.vel = 0.5 * hf.vel + 0.5 * v
-                hf.prev = (c, result_ts / 1000)
-            hf.center = c
+            pts = hand.points.astype(np.float32)
+            if new:  # speeds of every landmark, from real detections only
+                if hf.prev_pts is not None:
+                    p0, t0 = hf.prev_pts
+                    v = (pts - p0) / max(result_ts / 1000 - t0, 1e-3)
+                    hf.pvel = 0.5 * hf.pvel + 0.5 * v
+                hf.prev_pts = (pts, result_ts / 1000)
+            hf.pts = pts
+            hf.center = palm_center(hand)
+            hf.vel = hf.pvel[[0, 5, 9, 13, 17]].mean(0)
+            hf.pinch_point = hand.pinch_point.astype(np.float32)
+            hf.ratio = hand.pinch_ratio
+
+            pinching = hf.pinch.update(hand.pinch_ratio)
             fist = not any(hand.extended(f) for f in ("index", "middle", "ring", "pinky"))
-            palm = hand.open_palm
             was_pull = hf.mode == "pull"
-            is_fist = hf.fist.update(fist)
-            is_palm = hf.palm.update(palm)
-            hf.mode = "pull" if is_fist else ("push" if is_palm else "none")
+            is_fist = hf.fist.update(fist and not pinching)
+            is_palm = hf.palm.update(hand.open_palm)
+            if pinching and hf.grab is None and hf.mode != "pinch":  # a new pinch: pick up a ball?
+                hf.grab = self._ball_near(hf.pinch_point, PINCH_REACH * hf.size)
+                if hf.grab is not None:
+                    self.balls.held[hf.grab] = hand.label + ":pinch"
+                    self.events.append(("catch", 1))
+            if not pinching and hf.grab is not None:
+                self._drop(hf)
+            if pinching:
+                hf.mode = "pinch"
+            else:
+                hf.mode = "pull" if is_fist else ("push" if is_palm else "none")
             if was_pull and hf.mode != "pull":
                 self._throw(hand.label, hf)
         for label, hf in list(self.hands.items()):
             if label not in seen:
-                if hf.mode == "pull" and t - hf.last_seen > 0.3:  # hand left while holding: let go
+                if t - hf.last_seen > 0.3:  # hand left while holding: let go
                     self._release(label)
+                    if hf.grab is not None:
+                        self._drop(hf)
                 if t - hf.last_seen > 0.3:
                     hf.mode = "none"
                 if t - hf.last_seen > 2:
@@ -154,6 +190,29 @@ class Physics:
 
     def _release(self, label: str) -> None:
         self.balls.held[self.balls.held == label] = ""
+
+    def _ball_near(self, point, reach: float):
+        b = self.balls
+        if not len(b):
+            return None
+        free = b.held == ""
+        dist = np.linalg.norm(b.p - point, axis=1) - b.r
+        dist[~free] = np.inf
+        i = int(np.argmin(dist))
+        return i if dist[i] < reach else None
+
+    def _drop(self, hf: HandForce) -> None:
+        """Let go of a pinched ball: it keeps the speed your fingers had."""
+        i, hf.grab = hf.grab, None
+        if i is None or i >= len(self.balls):
+            return
+        self.balls.held[i] = ""
+        # the speed your hand had while carrying: not the fingertips, which jump when you open them
+        v = (hf.carry_hist[0] if hf.carry_hist else hf.carry_vel) * 1.3
+        hf.carry_hist.clear()
+        self.balls.v[i] = v
+        if float(np.linalg.norm(v)) > 300:
+            self.events.append(("throw", 1))
 
     # --- physics -----------------------------------------------------------------------------------
 
@@ -207,11 +266,51 @@ class Physics:
             target = hf.center + np.stack([np.cos(ang), np.sin(ang)], 1) * hf.size * 0.95
             b.v[held] = (target - b.p[held]) * 14 + hf.vel * 0.6
 
+        for hf in self.hands.values():  # a pinched ball sits right in your fingers
+            if hf.grab is not None and hf.grab < len(b) and hf.pinch_point is not None:
+                i = hf.grab
+                hf.carry_vel = 0.7 * hf.carry_vel + 0.3 * hf.vel
+                hf.carry_hist.append(hf.carry_vel.copy())
+                b.p[i] = hf.pinch_point
+                b.v[i] = hf.carry_vel
+
         b.p += b.v * dt
+        self._hands_solid(t)
         self._walls(w, h, bounce, t)
         self._collide(bounce, t)
         if body_mask is not None:
             self._body(body_mask, bounce, t)
+
+    def _hands_solid(self, t) -> None:
+        """Fingertips and palm are solid, moving surfaces: a ball touching one is pushed out of it
+        and takes on its speed (so you can poke, nudge, roll and flick balls)."""
+        b = self.balls
+        free = b.held == ""
+        if not free.any():
+            return
+        for hf in self.hands.values():
+            if hf.pts is None or hf.mode == "pull":  # a pulling fist catches instead
+                continue
+            # thumb + index closing in for a pinch go "soft", so they don't knock away what they grab
+            tips = TIPS if hf.ratio > 0.6 else (12, 16, 20)
+            parts = [(hf.pts[i], hf.pvel[i], TIP_SIZE * hf.size) for i in tips]
+            parts.append((hf.center, hf.vel, PALM_SIZE * hf.size))
+            for pos, vel, radius in parts:
+                d = b.p - pos
+                dist = np.linalg.norm(d, axis=1) + 1e-3
+                overlap = b.r + radius - dist
+                touching = free & (overlap > 0)
+                if not touching.any():
+                    continue
+                n = d[touching] / dist[touching, None]
+                b.p[touching] += n * overlap[touching, None]
+                rel = ((b.v[touching] - vel) * n).sum(1)
+                hit = rel < 0  # moving into the finger (or the finger into the ball)
+                if hit.any():
+                    idx = np.flatnonzero(touching)[hit]
+                    b.v[idx] -= (1 + HAND_BOUNCE) * rel[hit, None] * n[hit]
+                    for i, speed in zip(idx, -rel[hit]):
+                        self._hit_sound(int(i), float(speed), t, "hit")
 
     def _walls(self, w, h, bounce, t) -> None:
         b = self.balls
@@ -295,6 +394,14 @@ def render(frame, phys: Physics, layers: Layers, t: float) -> np.ndarray:
             for i in np.flatnonzero(b.held == label):  # tethers to the caught balls
                 col = COLORS[b.color[i]]
                 cv2.line(layers.sharp, _pt(hf.center, 0.5), _pt(b.p[i], 0.5), _dim(col, 0.8), 1, cv2.LINE_AA)
+    for hf in phys.hands.values():  # touch points on the fingertips
+        if hf.pts is None or hf.mode == "pull":
+            continue
+        for i in TIPS:
+            cv2.circle(layers.sharp, _pt(hf.pts[i], 0.5), max(2, int(TIP_SIZE * hf.size * 0.5)), (170, 170, 170), 1, cv2.LINE_AA)
+        if hf.grab is not None and hf.grab < len(b):
+            g = hf.grab
+            cv2.circle(layers.sharp, _pt(b.p[g], 0.5), int(b.r[g] * 0.5 + 5), (255, 255, 255), 2, cv2.LINE_AA)
     for i in range(len(b)):  # glow + motion streak
         col = COLORS[b.color[i]]
         cv2.circle(layers.soft, _pt(b.p[i], 0.125), max(1, int(b.r[i] * 2.2 * 0.125)), _dim(col, 0.8), -1)
@@ -490,7 +597,7 @@ def run(source: str, cam, args, synth) -> str:
             fps = 0.9 * fps + 0.1 / max(now - last, 1e-6)
             last = now
             if prefs["hud"]:
-                text(out, "Open palm = push   Fist = pull + catch   Open the fist while moving = throw",
+                text(out, "Touch to poke   Pinch to pick up   Palm = push   Fist = pull + catch   Open fist = throw",
                      (10, h - 34), 0.45, GREY)
                 text(out, f"{fps:4.1f} fps   Space more balls   c reset   g gravity   Tab settings   q quit",
                      (10, h - 12), 0.5)
