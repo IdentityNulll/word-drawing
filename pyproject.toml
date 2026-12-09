@@ -1,0 +1,10 @@
+[project]
+name = "camera-control"
+version = "0.1.0"
+description = "Hand-gesture camera effects with OpenCV + MediaPipe"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mediapipe>=1.3.0",
+    "numpy>=2.5.5",
+    "opencv-contrib-python>=5.1.0.95",
+]

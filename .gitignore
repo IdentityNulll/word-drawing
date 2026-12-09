@@ -1,0 +1,15 @@
+# Python environment (recreate with: uv sync)
+.venv/
+__pycache__/
+*.pyc
+
+# Personal / machine-specific, never published:
+# saved camera + drawing settings, the phone's Wi-Fi address, the selected phone lens,
+# and pictures / videos from the camera
+settings.json
+.phone_ip
+.phone_lens
+snapshots/
+
+# Downloaded model (see README: Setup)
+models/*.task
