@@ -147,6 +147,22 @@ Pinch to draw with a gold pen, let go to cast:
 
 Keys `1`-`5` cast each spell without drawing. `d` (shape info) prints why a shape was recognised.
 
+## Force: push, pull and throw
+
+```bash
+uv run force.py
+```
+
+Glowing balls float around and bounce off the edges and each other (with a thump: bigger balls
+sound deeper, harder hits louder).
+- **open palm**: push. A force field blows nearby balls away; swat at them to hit harder
+- **fist**: pull. Balls get sucked in, caught (up to 8) and orbit your fist on tethers
+- **open the fist while moving**: throw the caught balls that way
+
+Keys: `Space` more balls, `c` reset, `g` gravity (off / low / normal), `b` bounce off your body
+(uses the body cut-out: head-butt them!). The settings panel (`Tab`) also has ball count and
+bounciness. `d` shows which pose each hand is in.
+
 ## Files
 
 | File | What it does |
@@ -164,6 +180,7 @@ Keys `1`-`5` cast each spell without drawing. `d` (shape info) prints why a shap
 | `spells.py` | draw-a-shape spells |
 | `shapes.py` | shape recogniser (circle / triangle / square / zigzag / line) |
 | `spells_fx.py` | spell effects + their sounds |
+| `force.py` | push / pull / throw physics balls |
 | `segment.py` | body cut-out (MediaPipe selfie segmentation) |
 | `camapp.py` | camera handling shared by the effect apps |
 | `ui.py` | the clickable settings panel |
