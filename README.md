@@ -194,6 +194,22 @@ It presses keys through a virtual keyboard and mouse made with Linux's `/dev/uin
 Wayland, no extra packages), and removes them when it quits. Keys in the preview: `p` pause,
 `a` always on / arm with palm, `n` flip swipe direction, `b` preview size, `d` hand skeleton, `q` quit.
 
+## Invisibility cloak
+
+```bash
+uv run cloak.py
+```
+
+Hold a **peace sign** for a moment (or press `Space`) and you fade out of the picture, with a
+shimmering outline like heat haze. Do it again to come back.
+
+It learns your room by itself, wherever you aren't standing; spots it has never seen are filled in
+from around them (blurry). For a **perfect cloak press `c`** and step out of the picture: after a
+3-2-1 countdown it captures the empty room. `x` forgets the room.
+
+Settings (`Tab`): **floating hands** (your body vanishes but your hands stay visible), shimmering
+outline on/off, sound. `d` shows the body cut-out.
+
 ## Files
 
 | File | What it does |
@@ -215,6 +231,8 @@ Wayland, no extra packages), and removes them when it quits. Keys in the preview
 | `control.py` | control your PC with gestures |
 | `gesture_ctl.py` | gesture recognizer for control.py (poses, swipes, holds) |
 | `vinput.py` | virtual keyboard + mouse through /dev/uinput |
+| `cloak.py` | invisibility cloak |
+| `cloak_fx.py` | room learning, invisibility blend, shimmer, sounds |
 | `segment.py` | body cut-out (MediaPipe selfie segmentation) |
 | `camapp.py` | camera handling shared by the effect apps |
 | `ui.py` | the clickable settings panel |
