@@ -166,6 +166,34 @@ Keys: `Space` more balls, `c` reset, `g` gravity (off / low / normal), `b` bounc
 (uses the body cut-out: head-butt them!). The settings panel (`Tab`) also has ball count and
 bounciness. `d` shows which pose each hand is in.
 
+## Control your PC with gestures
+
+```bash
+uv run control.py             # small preview window; gestures press real keys
+uv run control.py --dry-run   # shows what it would do, presses nothing
+```
+
+It's **always on**: gestures work as soon as it starts; `p` pauses everything. The "hold" gestures
+(fist, thumbs, rock, L frame) need a moment longer in this mode, so a resting fist doesn't pause your
+music. Prefer a safety catch? Press `a` for **arm with palm** mode: hold up an open palm for 1 second
+to arm it; it stays armed for 6 seconds after your last gesture, then sleeps again.
+
+| Gesture | Does |
+|---|---|
+| 3 fingers, swipe left / right | next / previous workspace (`n` flips the direction) |
+| 3 fingers, swipe up / down | open / close the overview |
+| 2 fingers, swipe left / right | switch app (Alt+Tab) |
+| fist held still | play / pause media |
+| pinch like OK, move up / down | volume up / down |
+| thumbs up / down held | maximize / minimize the window |
+| both hands pinch, spread / squeeze | zoom in / out (Ctrl + / Ctrl -) |
+| both hands "L" frame | screenshot |
+| rock sign held | air mouse on / off: your index knuckle moves the pointer, pinch = click |
+
+It presses keys through a virtual keyboard and mouse made with Linux's `/dev/uinput` (works on
+Wayland, no extra packages), and removes them when it quits. Keys in the preview: `p` pause,
+`a` always on / arm with palm, `n` flip swipe direction, `b` preview size, `d` hand skeleton, `q` quit.
+
 ## Files
 
 | File | What it does |
@@ -184,6 +212,9 @@ bounciness. `d` shows which pose each hand is in.
 | `shapes.py` | shape recogniser (circle / triangle / square / zigzag / line) |
 | `spells_fx.py` | spell effects + their sounds |
 | `force.py` | push / pull / throw physics balls |
+| `control.py` | control your PC with gestures |
+| `gesture_ctl.py` | gesture recognizer for control.py (poses, swipes, holds) |
+| `vinput.py` | virtual keyboard + mouse through /dev/uinput |
 | `segment.py` | body cut-out (MediaPipe selfie segmentation) |
 | `camapp.py` | camera handling shared by the effect apps |
 | `ui.py` | the clickable settings panel |
