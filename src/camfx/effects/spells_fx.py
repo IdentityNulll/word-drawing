@@ -9,8 +9,8 @@ import math
 import cv2
 import numpy as np
 
-from gojo_fx import Layers, Warp, _dim, _pt
-from sound import SR, _lowpass, _sweep
+from camfx.effects.gojo_fx import Layers, Warp, _dim, _pt
+from camfx.core.sound import SR, _lowpass, _sweep
 
 RNG = np.random.default_rng()
 

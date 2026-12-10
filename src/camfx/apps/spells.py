@@ -4,9 +4,9 @@
   line      -> Wind slash       square   -> Ice             anything else -> fizzle
 
 Run:
-  uv run spells.py                  pick a camera in a window
-  uv run spells.py 10               phone camera directly
-  uv run spells.py --demo           no hands needed: it draws and casts every spell by itself
+  uv run spells                  pick a camera in a window
+  uv run spells 10               phone camera directly
+  uv run spells --demo           no hands needed: it draws and casts every spell by itself
 
 Keys:  1-5 cast a spell at the centre (fire, lightning, shield, wind, ice)   Tab settings
        s save picture   q quit   v switch camera   f fullscreen   r / e rotate   m mirror
@@ -16,21 +16,21 @@ Keys:  1-5 cast a spell at the centre (fire, lightning, shield, wind, ice)   Tab
 import argparse
 import math
 import time
-from pathlib import Path
 
 import cv2
 import numpy as np
 
-import settings
-from camapp import CameraFeed, Toast, set_fullscreen
-from camera import quiet_native_logs
-from hands import CONNECTIONS, HandTracker, OneEuro, Pinch
-from neon import Stroke, chaikin, draw_cursor, draw_skeleton, render_strokes
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
-from shapes import example, recognise
-from sound import Synth
-from spells_fx import FX, SPELLS, Sparks, finish, make_sounds
-from ui import ACCENT, GREY, Panel, text
+from camfx.core import settings
+from camfx.core.camapp import CameraFeed, Toast, set_fullscreen
+from camfx.core.camera import quiet_native_logs
+from camfx.core.hands import CONNECTIONS, HandTracker, OneEuro, Pinch
+from camfx.effects.neon import Stroke, chaikin, draw_cursor, draw_skeleton, render_strokes
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
+from camfx.effects.shapes import example, recognise
+from camfx.core.sound import Synth
+from camfx.effects.spells_fx import FX, SPELLS, Sparks, finish, make_sounds
+from camfx.core.ui import ACCENT, GREY, Panel, text
+from camfx.paths import snapshot_name
 
 SECTION = "spells"
 DEFAULTS = {"sound": "70%", "skeleton": False, "debug": False, "hud": True}
@@ -293,8 +293,7 @@ def run(source: str, cam, args, synth: Synth | None) -> str:
             k = cv2.waitKey(1) & 0xFF
 
             if action == "save" or k == ord("s"):
-                Path("snapshots").mkdir(exist_ok=True)
-                name = f"snapshots/spells-{time.strftime('%Y%m%d-%H%M%S')}.png"
+                name = snapshot_name("spells", "png")
                 cv2.imwrite(name, picture)
                 print("saved", name)
             if action in ("quit", "switch"):

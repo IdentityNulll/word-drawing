@@ -16,7 +16,7 @@ import math
 import cv2
 import numpy as np
 
-from sound import SR, _lowpass, _sweep
+from camfx.core.sound import SR, _lowpass, _sweep
 
 
 class Room:

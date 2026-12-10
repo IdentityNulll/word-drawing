@@ -9,7 +9,6 @@ Model: models/selfie_segmenter.tflite (see README: Setup).
 """
 
 import os
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -17,8 +16,9 @@ import numpy as np
 os.environ.setdefault("GLOG_minloglevel", "2")
 import mediapipe as mp  # noqa: E402
 from mediapipe.tasks.python import BaseOptions, vision  # noqa: E402
+from camfx.paths import MODELS
 
-MODEL = Path(__file__).parent / "models" / "selfie_segmenter.tflite"
+MODEL = MODELS / "selfie_segmenter.tflite"
 URL = ("https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/"
        "float16/latest/selfie_segmenter.tflite")
 

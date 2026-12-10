@@ -4,7 +4,6 @@ pinch detection with hysteresis, and a One Euro filter to remove jitter without 
 import math
 import os
 from dataclasses import dataclass
-from pathlib import Path
 
 import cv2
 
@@ -12,8 +11,9 @@ os.environ.setdefault("GLOG_minloglevel", "2")  # hide MediaPipe's start-up log 
 import mediapipe as mp  # noqa: E402
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
+from camfx.paths import MODELS
 
-MODEL = Path(__file__).parent / "models" / "hand_landmarker.task"
+MODEL = MODELS / "hand_landmarker.task"
 
 # MediaPipe's 21 hand landmarks; the ones we use:
 WRIST, THUMB_TIP, INDEX_TIP, MIDDLE_MCP = 0, 4, 8, 9

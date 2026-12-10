@@ -1,8 +1,8 @@
 """Live webcam check: raw picture vs cleaned picture, side by side.
 
-Run:  uv run cam_check.py                                  pick a camera in a window
-      uv run cam_check.py 2                                camera device /dev/video2 directly
-      uv run cam_check.py http://192.168.1.50:8080/video   phone over Wi-Fi (IP Webcam app)
+Run:  uv run cam-check                                  pick a camera in a window
+      uv run cam-check 2                                camera device /dev/video2 directly
+      uv run cam-check http://192.168.1.50:8080/video   phone over Wi-Fi (IP Webcam app)
 
 Keys:
   1 2 3 4   toggle levels / contrast / color / sharpen
@@ -14,13 +14,13 @@ Keys:
 
 import sys
 import time
-from pathlib import Path
 
 import cv2
 
-import settings
-from camera import Cleaner, describe, open_camera, quiet_native_logs
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, window_closed
+from camfx.core import settings
+from camfx.core.camera import Cleaner, describe, open_camera, quiet_native_logs
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, window_closed
+from camfx.paths import snapshot_name
 
 
 
@@ -101,8 +101,7 @@ def main() -> None:
         elif key == ord(" "):
             side_by_side = not side_by_side
         elif key == ord("s"):
-            Path("snapshots").mkdir(exist_ok=True)
-            name = f"snapshots/{time.strftime('%Y%m%d-%H%M%S')}.jpg"
+            name = snapshot_name("camera", "jpg")
             cv2.imwrite(name, view)
             print("saved", name)
         if window_closed():  # window closed with the X button

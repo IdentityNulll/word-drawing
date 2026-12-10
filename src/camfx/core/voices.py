@@ -1,7 +1,7 @@
 """Voice lines for gojo.py.
 
 For each line the app uses, in this order:
-  voices/my_<line>.wav   your own recording (make them with: uv run record_voice.py)
+  voices/my_<line>.wav   your own recording (make them with: uv run record-voice)
   voices/tts_<line>.wav  a generated voice (espeak-ng, made deeper + echo), created on first use
 
     lines = load_all()          # {"blue": samples, "red": ..., "purple": ...} at 44.1 kHz
@@ -13,9 +13,10 @@ import wave
 from pathlib import Path
 
 import numpy as np
+from camfx.paths import VOICES
 
 SR = 44100
-VOICE_DIR = Path(__file__).parent / "voices"
+VOICE_DIR = VOICES
 LINES = {
     "blue": "Cursed technique lapse. Blue.",
     "red": "Reversal. Red.",

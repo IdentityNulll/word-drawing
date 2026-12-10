@@ -3,10 +3,10 @@
 Pinch thumb + index together = pen down, open them = pen up. Both hands can draw.
 
 Run:
-  uv run draw.py                    pick a camera in a window (laptop / phone / external webcam)
-  uv run draw.py 0                  skip the picker: use /dev/video0 directly
-  uv run draw.py --rotate 0         force a rotation for this run
-  uv run draw.py clip.mp4 --out result.mp4 --headless     run on a recorded video
+  uv run draw                    pick a camera in a window (laptop / phone / external webcam)
+  uv run draw 0                  skip the picker: use /dev/video0 directly
+  uv run draw --rotate 0         force a rotation for this run
+  uv run draw clip.mp4 --out result.mp4 --headless     run on a recorded video
 
 Settings: press Tab (or click "Settings" top-right) for the settings panel. Everything you change
 there is saved: camera things (rotation, mirror, clean-up) per camera, the drawing look for all.
@@ -24,12 +24,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-import settings
-from camera import Cleaner, describe, open_camera, quiet_native_logs
-from hands import CONNECTIONS, INDEX_TIP, THUMB_TIP, HandTracker, OneEuro, Pinch
-from neon import PALETTE, TUBE_WIDTH, Stroke, chaikin, draw_cursor, draw_skeleton, render_strokes
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
-from ui import ACCENT, Panel, text
+from camfx.core import settings
+from camfx.core.camera import Cleaner, describe, open_camera, quiet_native_logs
+from camfx.core.hands import CONNECTIONS, INDEX_TIP, THUMB_TIP, HandTracker, OneEuro, Pinch
+from camfx.effects.neon import PALETTE, TUBE_WIDTH, Stroke, chaikin, draw_cursor, draw_skeleton, render_strokes
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
+from camfx.core.ui import ACCENT, Panel, text
+from camfx.paths import snapshot_name
 
 ROTATIONS = {0: None, 90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 LOST_GRACE = 0.25  # seconds a hand may vanish (tracking blip) before its stroke is ended
@@ -293,8 +294,7 @@ def set_fullscreen(s: Session, on: bool) -> None:
 
 
 def save_picture(img, toast: Toast) -> None:
-    Path("snapshots").mkdir(exist_ok=True)
-    name = f"snapshots/draw-{time.strftime('%Y%m%d-%H%M%S')}.png"
+    name = snapshot_name("draw", "png")
     cv2.imwrite(name, img)
     toast.show(f"Saved {name}")
 

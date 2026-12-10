@@ -9,10 +9,10 @@ The phone lens itself is chosen in .phone_lens, which ./phone_cam.sh watches and
 """
 
 import json
-from pathlib import Path
+from camfx.paths import PHONE_LENS, SETTINGS
 
-FILE = Path(__file__).parent / "settings.json"
-LENS_FILE = Path(__file__).parent / ".phone_lens"
+FILE = SETTINGS
+LENS_FILE = PHONE_LENS
 
 
 def _load() -> dict:

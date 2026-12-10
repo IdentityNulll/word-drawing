@@ -18,8 +18,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-import settings
-from camera import Cleaner, open_camera
+from camfx.core import settings
+from camfx.core.camera import Cleaner, open_camera
 
 WINDOW = "camera-control"
 # GUI_NORMAL: no toolbar / status bar, just the picture. KEEPRATIO: resizing doesn't squash it.

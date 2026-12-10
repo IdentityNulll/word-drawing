@@ -14,10 +14,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-import settings
-from camera import Cleaner, describe, open_camera, set_smooth
-from picker import WINDOW, window_closed
-from ui import ACCENT, text
+from camfx.core import settings
+from camfx.core.camera import Cleaner, describe, open_camera, set_smooth
+from camfx.core.picker import WINDOW, window_closed
+from camfx.core.ui import ACCENT, text
 
 ROTATIONS = {0: None, 90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 

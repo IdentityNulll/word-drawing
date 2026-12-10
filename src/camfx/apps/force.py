@@ -8,8 +8,8 @@ and throw by opening your fist while moving your hand.
   open it     THROW: the caught balls fly off in the direction your hand is moving
 
 Run:
-  uv run force.py                   pick a camera in a window
-  uv run force.py 10                phone camera directly
+  uv run force                   pick a camera in a window
+  uv run force 10                phone camera directly
 
 Keys:  Space more balls   c reset balls   g gravity   b bounce off your body   Tab settings
        s save picture   q quit   v switch camera   f fullscreen   r / e rotate   m mirror
@@ -20,20 +20,20 @@ import argparse
 import math
 import time
 from collections import deque
-from pathlib import Path
 
 import cv2
 import numpy as np
 
-import settings
-from camapp import CameraFeed, Toast, set_fullscreen
-from camera import quiet_native_logs
-from gojo_fx import Layers, _dim, _pt, draw_ring
-from hands import CONNECTIONS, HandTracker, Hold, Pinch
-from neon import draw_skeleton
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
-from sound import SR, Synth, _sweep
-from ui import ACCENT, GREY, Panel, text
+from camfx.core import settings
+from camfx.core.camapp import CameraFeed, Toast, set_fullscreen
+from camfx.core.camera import quiet_native_logs
+from camfx.effects.gojo_fx import Layers, _dim, _pt, draw_ring
+from camfx.core.hands import CONNECTIONS, HandTracker, Hold, Pinch
+from camfx.effects.neon import draw_skeleton
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
+from camfx.core.sound import SR, Synth, _sweep
+from camfx.core.ui import GREY, Panel, text
+from camfx.paths import snapshot_name
 
 SECTION = "force"
 DEFAULTS = {"balls": "12", "gravity": "Off", "bounce": "Normal", "body": False, "sound": "70%",
@@ -566,7 +566,7 @@ def run(source: str, cam, args, synth) -> str:
             mask = None
             if prefs["body"]:
                 if segmenter is None:
-                    from segment import PersonSegmenter
+                    from camfx.core.segment import PersonSegmenter
                     segmenter = PersonSegmenter(live=live)
                 mask = segmenter.detect(frame, t * 1000)
                 if mask is not None and mask.shape != (h, w):
@@ -617,8 +617,7 @@ def run(source: str, cam, args, synth) -> str:
             k = cv2.waitKey(1) & 0xFF
 
             if action == "save" or k == ord("s"):
-                Path("snapshots").mkdir(exist_ok=True)
-                name = f"snapshots/force-{time.strftime('%Y%m%d-%H%M%S')}.png"
+                name = snapshot_name("force", "png")
                 cv2.imwrite(name, picture)
                 toast.show(f"Saved {name}")
             if action == "respawn" or k == ord("c"):

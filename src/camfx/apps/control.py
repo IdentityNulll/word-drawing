@@ -17,9 +17,9 @@ Press a for "arm with palm" mode: hold up an OPEN PALM for 1 second to arm it; i
                                     pinch = click (hold the pinch to drag)
 
 Run:
-  uv run control.py                 pick a camera, then control
-  uv run control.py 10              phone camera directly
-  uv run control.py --dry-run       show what it would do, without pressing anything
+  uv run control                 pick a camera, then control
+  uv run control 10              phone camera directly
+  uv run control --dry-run       show what it would do, without pressing anything
 
 Keys (in the preview window): p pause   a always on / arm with palm   n flip swipe direction
                               b bigger / smaller preview   d hand skeleton   q quit
@@ -31,16 +31,16 @@ import time
 import cv2
 import numpy as np
 
-import settings
-from camapp import CameraFeed
-from camera import quiet_native_logs
-from gesture_ctl import COMBOS, LABELS, GestureControl
-from hands import CONNECTIONS, HandTracker
-from neon import draw_skeleton
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, window_closed
-from sound import SR, Synth
-from ui import ACCENT, GREY, text
-from vinput import DryRun, VirtualInput
+from camfx.core import settings
+from camfx.core.camapp import CameraFeed
+from camfx.core.camera import quiet_native_logs
+from camfx.effects.gesture_ctl import COMBOS, LABELS, GestureControl
+from camfx.core.hands import CONNECTIONS, HandTracker
+from camfx.effects.neon import draw_skeleton
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, window_closed
+from camfx.core.sound import SR, Synth
+from camfx.core.ui import ACCENT, GREY, text
+from camfx.core.vinput import DryRun, VirtualInput
 
 SECTION = "control"
 SIZES = [480, 720]  # preview width

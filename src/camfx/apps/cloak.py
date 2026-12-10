@@ -7,9 +7,9 @@ perfect cloak press c, step out of the picture for 3 seconds, and it captures th
   floating hands       setting: your body disappears but your hands stay visible
 
 Run:
-  uv run cloak.py                   pick a camera in a window
-  uv run cloak.py 10                phone camera directly
-  uv run cloak.py clip.mp4 --invisible --out result.mp4 --headless     try it on a video
+  uv run cloak                   pick a camera in a window
+  uv run cloak 10                phone camera directly
+  uv run cloak clip.mp4 --invisible --out result.mp4 --headless     try it on a video
 
 Keys:  Space vanish / reappear   c capture the empty room   x forget the room   Tab settings
        s save picture   q quit   v switch camera   f fullscreen   r / e rotate   m mirror
@@ -18,21 +18,21 @@ Keys:  Space vanish / reappear   c capture the empty room   x forget the room   
 
 import argparse
 import time
-from pathlib import Path
 
 import cv2
 import numpy as np
 
-import settings
-from camapp import CameraFeed, Toast, set_fullscreen
-from camera import quiet_native_logs
-from cloak_fx import Room, cloak, hands_mask, make_sounds
-from gesture_ctl import classify
-from hands import HandTracker
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
-from segment import PersonSegmenter
-from sound import Synth
-from ui import ACCENT, GREY, Panel, text
+from camfx.core import settings
+from camfx.core.camapp import CameraFeed, Toast, set_fullscreen
+from camfx.core.camera import quiet_native_logs
+from camfx.effects.cloak_fx import Room, cloak, hands_mask, make_sounds
+from camfx.effects.gesture_ctl import classify
+from camfx.core.hands import HandTracker
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
+from camfx.core.segment import PersonSegmenter
+from camfx.core.sound import Synth
+from camfx.core.ui import ACCENT, GREY, Panel, text
+from camfx.paths import snapshot_name
 
 SECTION = "cloak"
 DEFAULTS = {"mode": "Full body", "shimmer": True, "sound": "70%", "debug": False, "hud": True}
@@ -241,8 +241,7 @@ def run(source: str, cam, args, synth) -> str:
             k = cv2.waitKey(1) & 0xFF
 
             if action == "save" or k == ord("s"):
-                Path("snapshots").mkdir(exist_ok=True)
-                name = f"snapshots/cloak-{time.strftime('%Y%m%d-%H%M%S')}.png"
+                name = snapshot_name("cloak", "png")
                 cv2.imwrite(name, picture)
                 toast.show(f"Saved {name}")
             if action == "capture" or k == ord("c"):

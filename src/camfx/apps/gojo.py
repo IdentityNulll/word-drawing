@@ -8,10 +8,10 @@
            or flick to throw it. It grows into Hollow Purple and swallows the screen.
 
 Run:
-  uv run gojo.py                    pick a camera in a window
-  uv run gojo.py 10                 phone camera directly
-  uv run gojo.py --no-sound
-  uv run record_voice.py            record your own voice for the lines
+  uv run gojo                    pick a camera in a window
+  uv run gojo 10                 phone camera directly
+  uv run gojo --no-sound
+  uv run record-voice            record your own voice for the lines
 
 Keys:  Tab settings   s save picture   q quit   v switch camera   f fullscreen
        r / e rotate   m mirror   k clean-up   l phone lens   x swap fingers (index = Red)
@@ -22,22 +22,22 @@ import argparse
 import itertools
 import math
 import time
-from pathlib import Path
 
 import cv2
 import numpy as np
 
-import settings
-import voices
-from camapp import CameraFeed, Toast, set_fullscreen
-from camera import quiet_native_logs
-from gojo_fx import (Layers, Particles, Warp, darken, draw_cores, draw_orb, draw_ring, draw_trail, flash,
+from camfx.core import settings
+from camfx.core import voices
+from camfx.core.camapp import CameraFeed, Toast, set_fullscreen
+from camfx.core.camera import quiet_native_logs
+from camfx.effects.gojo_fx import (Layers, Particles, Warp, darken, draw_cores, draw_orb, draw_ring, draw_trail, flash,
                      shake)
-from hands import CONNECTIONS, HandTracker, Hold, OneEuro
-from neon import draw_skeleton
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
-from sound import Synth
-from ui import ACCENT, GREY, Panel, text
+from camfx.core.hands import CONNECTIONS, HandTracker, Hold, OneEuro
+from camfx.effects.neon import draw_skeleton
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
+from camfx.core.sound import Synth
+from camfx.core.ui import ACCENT, GREY, Panel, text
+from camfx.paths import snapshot_name
 
 SECTION = "gojo"  # settings.json section for this app
 DEFAULTS = {
@@ -448,8 +448,7 @@ def _cycle(options: list, current, step: int):
 
 
 def save_picture(img, toast: Toast) -> None:
-    Path("snapshots").mkdir(exist_ok=True)
-    name = f"snapshots/gojo-{time.strftime('%Y%m%d-%H%M%S')}.png"
+    name = snapshot_name("gojo", "png")
     cv2.imwrite(name, img)
     toast.show(f"Saved {name}")
 

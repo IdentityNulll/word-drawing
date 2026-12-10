@@ -21,7 +21,7 @@ from collections import deque
 
 import numpy as np
 
-from hands import OneEuro
+from camfx.core.hands import OneEuro
 
 ARM_HOLD = 1.0       # seconds of still open palm to arm
 ARMED_FOR = 6.0      # seconds it stays armed after the last action

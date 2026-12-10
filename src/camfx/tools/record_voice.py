@@ -1,8 +1,8 @@
 """Record your own voice for gojo.py's lines (Blue, Red, Purple).
 
-Run:  uv run record_voice.py           record all three
-      uv run record_voice.py red       just one
-      uv run record_voice.py --reset   delete your recordings (back to the generated voice)
+Run:  uv run record-voice           record all three
+      uv run record-voice red       just one
+      uv run record-voice --reset   delete your recordings (back to the generated voice)
 
 For each line: a countdown, then it records ~2.5 seconds, trims the silence, plays it back,
 and asks whether to keep it. Saved as voices/my_<line>.wav (kept out of git: your voice is yours).
@@ -14,7 +14,7 @@ import time
 import numpy as np
 import sounddevice as sd
 
-from voices import LINES, SR, VOICE_DIR, dramatic, write_wav
+from camfx.core.voices import LINES, SR, VOICE_DIR, dramatic, write_wav
 
 SECONDS = 2.5
 

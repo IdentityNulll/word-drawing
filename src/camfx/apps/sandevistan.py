@@ -7,8 +7,8 @@
   Space: the effect on the whole screen, no box (press again to stop)
 
 Run:
-  uv run sandevistan.py             pick a camera in a window
-  uv run sandevistan.py 10          phone camera directly
+  uv run sandevistan             pick a camera in a window
+  uv run sandevistan 10          phone camera directly
 
 Keys:  Space whole-screen on/off   c close   Tab settings   s save picture   q quit
        v switch camera   f fullscreen   r / e rotate   m mirror   k clean-up   l phone lens
@@ -18,20 +18,20 @@ Keys:  Space whole-screen on/off   c close   Tab settings   s save picture   q q
 import argparse
 import time
 from collections import deque
-from pathlib import Path
 
 import cv2
 import numpy as np
 
-import settings
-from camapp import CameraFeed, Toast, set_fullscreen
-from camera import quiet_native_logs
-from hands import CONNECTIONS, HandTracker, OneEuro, Pinch
-from neon import draw_skeleton
-from picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
-from segment import PersonSegmenter
-from sound import Synth
-from ui import ACCENT, GREY, Panel, text
+from camfx.core import settings
+from camfx.core.camapp import CameraFeed, Toast, set_fullscreen
+from camfx.core.camera import quiet_native_logs
+from camfx.core.hands import CONNECTIONS, HandTracker, OneEuro, Pinch
+from camfx.effects.neon import draw_skeleton
+from camfx.core.picker import WINDOW, camera_by_index, choose_camera, ensure_window, fit_window, window_closed
+from camfx.core.segment import PersonSegmenter
+from camfx.core.sound import Synth
+from camfx.core.ui import GREY, Panel, text
+from camfx.paths import snapshot_name
 
 SECTION = "sandevistan"
 DEFAULTS = {
@@ -313,8 +313,7 @@ def draw_panel(panel: Panel, img, feed: CameraFeed, prefs: Prefs, toast: Toast, 
 
 
 def save_picture(img, toast: Toast) -> None:
-    Path("snapshots").mkdir(exist_ok=True)
-    name = f"snapshots/sandevistan-{time.strftime('%Y%m%d-%H%M%S')}.png"
+    name = snapshot_name("sandevistan", "png")
     cv2.imwrite(name, img)
     toast.show(f"Saved {name}")
 
