@@ -20,6 +20,7 @@ APPS = [
     ("force", "Force", "Touch, pinch, push and pull glowing balls"),
     ("cloak", "Invisibility cloak", "Hold a peace sign to vanish"),
     ("control", "PC control", "Swipe workspaces, switch apps, volume, air mouse"),
+    ("handstand", "Handstand timer", "Kick up: it times your hold, and keeps a history"),
     ("cam_check", "Camera check", "Look at a camera: raw vs cleaned, fps", ),
 ]
 MODULE = {"cam_check": "camfx.tools.cam_check"}  # the rest live in camfx.apps

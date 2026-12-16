@@ -11,6 +11,9 @@ settings.json
 .phone_lens
 snapshots/
 
+# Your training times
+history/
+
 # Voice lines: your recordings are yours; the generated ones are re-made automatically
 voices/
 

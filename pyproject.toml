@@ -21,6 +21,7 @@ spells = "camfx.apps.spells:main"
 force = "camfx.apps.force:main"
 cloak = "camfx.apps.cloak:main"
 control = "camfx.apps.control:main"
+handstand = "camfx.apps.handstand:main"
 cam-check = "camfx.tools.cam_check:main"
 record-voice = "camfx.tools.record_voice:main"
 

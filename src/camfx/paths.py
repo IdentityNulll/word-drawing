@@ -4,6 +4,7 @@ Code is in src/camfx/; everything the apps download, save or remember stays in t
   models/        MediaPipe models (see README: Setup)
   snapshots/     pictures saved with s
   voices/        voice lines (generated, or recorded with uv run record-voice)
+  history/       your handstand times
   settings.json  your saved settings
 """
 
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]   # src/camfx/paths.py -> the project
 MODELS = ROOT / "models"
 SNAPSHOTS = ROOT / "snapshots"
 VOICES = ROOT / "voices"
+HISTORY = ROOT / "history"
 SETTINGS = ROOT / "settings.json"
 PHONE_LENS = ROOT / ".phone_lens"           # written by the apps, read by phone_cam.sh
 

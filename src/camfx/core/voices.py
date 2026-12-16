@@ -83,3 +83,16 @@ def load(line: str) -> np.ndarray | None:
 
 def load_all() -> dict:
     return {line: buf for line in LINES if (buf := load(line)) is not None}
+
+
+def say(words: str) -> np.ndarray | None:
+    """Speak any words right now with espeak-ng (plain voice, no echo; takes a moment, so call it from a
+    thread). None if espeak-ng isn't installed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = Path(tmp) / "say.wav"
+        try:
+            subprocess.run(["espeak-ng", "-v", "en-us", "-s", "150", "-a", "190", "-w", str(raw), words],
+                           check=True, capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return read_wav(raw)
