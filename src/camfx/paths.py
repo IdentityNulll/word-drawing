@@ -5,6 +5,7 @@ Code is in src/camfx/; everything the apps download, save or remember stays in t
   snapshots/     pictures saved with s
   voices/        voice lines (generated, or recorded with uv run record-voice)
   history/       your handstand times
+  clips/         videos of your longer handstands
   settings.json  your saved settings
 """
 
@@ -16,6 +17,7 @@ MODELS = ROOT / "models"
 SNAPSHOTS = ROOT / "snapshots"
 VOICES = ROOT / "voices"
 HISTORY = ROOT / "history"
+CLIPS = ROOT / "clips"
 SETTINGS = ROOT / "settings.json"
 PHONE_LENS = ROOT / ".phone_lens"           # written by the apps, read by phone_cam.sh
 

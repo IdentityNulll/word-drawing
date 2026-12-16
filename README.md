@@ -200,12 +200,18 @@ stand there it says if you need to move back. You don't need to see the screen: 
 clock starts, counts out loud every 5 seconds, chimes when you pass your best, and says your time
 when you come down. Every hold of 1 second or more is saved to `history/handstand.csv`.
 
+**Video:** every hold is filmed by itself, from 2 seconds before you kick up until a second after you
+come down. Holds of **5 seconds or more** are kept in `clips/`; the video of a shorter one is deleted
+(its time stays in your history). "Keep video" in the settings changes the 5 seconds or switches it
+off. `p` plays the last one. No sound is recorded. Needs `ffmpeg`.
+
 The clock runs while your hips are above your shoulders, your hands are down and **both** feet are
 up, so kick-ups that don't make it aren't counted. Straight, split or tucked legs and wall
 handstands all work. Head- and forearm stands count too: it doesn't tell them apart.
 
 Keys: `h` history (best ever, today, best of each day, latest holds), `x` remove the latest hold,
-`z` put it back, `d` body lines. Settings: counting, saying your time, sound.
+`z` put it back, `p` play the last video, `d` body lines. Settings: counting, saying your time,
+keeping videos, sound.
 
 ## Project layout
 
@@ -224,14 +230,16 @@ src/camfx/
                 camapp (camera handling for the apps), hands (hand tracking, pinch, finger signs),
                 segment (body cut-out), pose (whole-body tracking), ui (settings panel), settings (saved settings),
                 sound (generated sound), voices (voice lines), vinput (virtual keyboard + mouse)
-  training/   handstand (detection + timing), history (saved holds + the history screen)
+  training/   handstand (detection + timing), history (saved holds + the history screen),
+                recorder (films your holds)
   tools/      cam_check, record_voice
   paths.py    where models, snapshots, voices and settings.json live (the project folder)
 models/       MediaPipe models (downloaded, see Quick start)
 snapshots/    pictures you save with s
 voices/       voice lines (generated / recorded)
 history/      your handstand times (CSV)
+clips/        videos of your longer holds
 settings.json your saved settings
 ```
 
-`models/`, `snapshots/`, `voices/`, `history/`, `settings.json` and the phone files stay out of git.
+`models/`, `snapshots/`, `voices/`, `history/`, `clips/`, `settings.json` and the phone files stay out of git.

@@ -4,13 +4,17 @@ Put the camera low and far enough away that all of you fits, hands to toes. You 
 at the screen: it beeps when the clock starts, counts out loud, chimes when you pass your best,
 and says your time when you come down.
 
+Every hold is filmed, from 2 seconds before you kick up. Holds of 5 seconds or more are kept in
+clips/; the video of a shorter one is deleted (its time still goes into your history).
+
 Run:
   uv run handstand               pick a camera in a window
   uv run handstand 10            phone camera directly
   uv run handstand --history     print all your holds (no camera)
   uv run handstand clip.mp4      time the handstands in a video you filmed (add --save to keep them)
 
-Keys:  h history   x remove the latest hold   z put it back   Tab settings   s save picture
+Keys:  h history   x remove the latest hold   z put it back   p play the last video
+       Tab settings   s save picture
        q quit   v switch camera   f fullscreen   r / e rotate   m mirror   k clean-up
        l phone lens   d body lines   Esc
 """
@@ -34,14 +38,16 @@ from camfx.core.pose import PoseTracker, draw_body
 from camfx.core.sound import SR, Synth
 from camfx.core.ui import ACCENT, GREY, WHITE, Panel, text, text_width
 from camfx.core.voices import say
-from camfx.paths import snapshot_name
+from camfx.paths import CLIPS, snapshot_name
 from camfx.training.handstand import Hold, HoldTimer, framing, is_handstand
 from camfx.training.history import History, clock, screen
+from camfx.training.recorder import ClipRecorder
 
 SECTION = "handstand"
-DEFAULTS = {"count": "Every 5 s", "speak": True, "sound": "100%", "body": True, "hud": True}
+DEFAULTS = {"count": "Every 5 s", "speak": True, "sound": "100%", "video": "5 s or more", "body": True, "hud": True}
 COUNTS = {"Off": 0, "Every 5 s": 5, "Every 10 s": 10}
 SOUND_LEVELS = {"Off": 0.0, "30%": 0.3, "50%": 0.5, "70%": 0.7, "100%": 1.0}
+VIDEOS = {"Off": None, "5 s or more": 5.0, "10 s or more": 10.0, "20 s or more": 20.0, "Every hold": 0.0}
 SHOW_RESULT = 6.0  # seconds your time stays big on the screen after you come down
 NOT_READY = (90, 190, 255)
 
@@ -115,9 +121,11 @@ def spoken(seconds: float) -> str:
 class Session:
     """The timer + what happens when a hold starts, goes on and ends."""
 
-    def __init__(self, history: History, coach: Coach, prefs: Prefs, save: bool, clock_start=None) -> None:
+    def __init__(self, history: History, coach: Coach, prefs: Prefs, save: bool, clock_start=None,
+                 recorder: ClipRecorder | None = None) -> None:
         self.history, self.coach, self.prefs, self.save = history, coach, prefs, save
         self.clock_start = clock_start  # for video files: the date + time at the start of the video
+        self.recorder = recorder
         self.timer = HoldTimer()
         self.holds: list[float] = []
         self.result = None              # (seconds, was it a record) of the hold that just ended
@@ -134,8 +142,12 @@ class Session:
             self._counted, self._passed_best = 0, False
             self._best_before = self.history.best()
             self.coach.beep("start")
+            if self.recorder and VIDEOS.get(self.prefs["video"], 5.0) is not None:
+                self.recorder.start()
         elif isinstance(event, Hold):
             self.finish(event, now)
+        elif self.recorder and self.recorder.recording and not self.timer.holding:
+            self.recorder.discard()  # came straight back down: not a hold
         if self.timer.holding:
             s = self.timer.seconds(now)
             every = COUNTS.get(self.prefs["count"], 5)
@@ -149,11 +161,17 @@ class Session:
     def finish(self, hold: Hold, now: float) -> None:
         self.holds.append(hold.seconds)
         record = False
+        when = (self.clock_start + timedelta(seconds=hold.start) if self.clock_start
+                else datetime.now() - timedelta(seconds=now - hold.start))
         if self.save:
-            when = (self.clock_start + timedelta(seconds=hold.start) if self.clock_start
-                    else datetime.now() - timedelta(seconds=now - hold.start))
             record = self.history.add(when, hold.seconds)
         self.result, self.result_until = (hold.seconds, record), now + SHOW_RESULT
+        if self.recorder and self.recorder.recording:
+            least = VIDEOS.get(self.prefs["video"], 5.0)
+            if least is not None and hold.seconds >= least:
+                self.recorder.finish(f"handstand-{when:%Y%m%d-%H%M%S}-{int(hold.seconds * 10) / 10}s", now)
+            else:
+                self.recorder.discard()
         self.coach.beep("down")
         if self.prefs["speak"]:
             self.coach.speak(spoken(hold.seconds) + (". New record!" if record else ""))
@@ -182,8 +200,35 @@ def big_time(img, value: str, label: str, color) -> None:
         text(img, label, ((w - text_width(label, ls)) // 2, org[1] + int(45 * ls)), ls, color)
 
 
+def clip_frame(frame, mirrored: bool, seconds: float) -> np.ndarray:
+    """The picture for the video: the right way round (not a mirror image), with a small clock."""
+    img = cv2.flip(frame, 1) if mirrored else frame.copy()
+    if seconds > 0:
+        scale = max(0.9, img.shape[0] / 500)
+        org = (int(16 * scale), int(34 * scale))
+        for color, thick in (((0, 0, 0), 5), (WHITE, 2)):
+            cv2.putText(img, clock(seconds), org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
+    return img
+
+
+def play_last_clip(toast: Toast) -> None:
+    clips = sorted(CLIPS.glob("handstand-*.mp4"), key=lambda p: p.stat().st_mtime)
+    if not clips:
+        toast.show("No videos yet")
+        return
+    toast.show(f"Opening {clips[-1].name}")
+    try:
+        subprocess.Popen(["xdg-open", str(clips[-1])], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError:
+        toast.show(f"Couldn't open it: it's in {CLIPS}", 4)
+
+
 def draw_hud(img, session: Session, body, up, now: float, fps: float, hud: bool) -> None:
     h = img.shape[0]
+    if session.recorder and session.recorder.recording:
+        cv2.circle(img, (22, 58), 8, (60, 60, 235), -1, cv2.LINE_AA)
+        text(img, "REC", (38, 64), 0.6)
     history = session.history
     if session.timer.holding:
         s = session.timer.seconds(now)
@@ -200,7 +245,7 @@ def draw_hud(img, session: Session, body, up, now: float, fps: float, hud: bool)
         today = history.on(datetime.now().date())
         best = clock(history.best()) if history.entries else "-"
         text(img, f"best {best}   today {len(today)} hold{'s' * (len(today) != 1)}", (10, h - 36), 0.6, ACCENT)
-        text(img, f"{fps:4.1f} fps   h history   x remove latest   Tab settings   q quit", (10, h - 12), 0.5, GREY)
+        text(img, f"{fps:4.1f} fps   h history   p play last video   Tab settings   q quit", (10, h - 12), 0.5, GREY)
 
 
 def draw_panel(panel: Panel, img, feed: CameraFeed, prefs: Prefs, toast: Toast, state: dict) -> str | None:
@@ -213,6 +258,9 @@ def draw_panel(panel: Panel, img, feed: CameraFeed, prefs: Prefs, toast: Toast, 
         prefs.set("count", step_through(COUNTS, prefs["count"], step))
     if panel.toggle("Say my time", prefs["speak"]):
         prefs.set("speak", not prefs["speak"])
+    step = panel.choice("Keep video", prefs["video"])
+    if step:
+        prefs.set("video", step_through(VIDEOS, prefs["video"], step))
     step = panel.choice("Sound", prefs["sound"])
     if step:
         prefs.set("sound", step_through(SOUND_LEVELS, prefs["sound"], step))
@@ -224,8 +272,10 @@ def draw_panel(panel: Panel, img, feed: CameraFeed, prefs: Prefs, toast: Toast, 
         state["fullscreen"] = not state["fullscreen"]
         set_fullscreen(state["fullscreen"])
     panel.section("Actions")
-    pressed = panel.buttons(["History", "Remove latest hold"])
-    result = {"History": "history", "Remove latest hold": "remove"}.get(pressed, result)
+    pressed = panel.buttons(["History", "Play last video"])
+    result = {"History": "history", "Play last video": "play"}.get(pressed, result)
+    pressed = panel.buttons(["Remove latest hold"])
+    result = {"Remove latest hold": "remove"}.get(pressed, result)
     pressed = panel.buttons(["Save picture", "Reset settings"])
     if pressed == "Save picture":
         result = "save"
@@ -264,7 +314,14 @@ def run(source: str, cam, args, synth, history: History) -> str:
     if feed.is_file:  # the file was last written when filming ended
         length = feed.cap.get(cv2.CAP_PROP_FRAME_COUNT) / feed.file_fps
         clock_start = datetime.fromtimestamp(Path(source).stat().st_mtime) - timedelta(seconds=length)
-    session = Session(history, Coach(synth), prefs, save=args.save or not feed.is_file, clock_start=clock_start)
+    recorder = None
+    if not feed.is_file and not args.headless:  # a video file is already a video
+        if shutil.which("ffmpeg"):
+            recorder = ClipRecorder()
+        else:
+            print("no videos of your holds: ffmpeg isn't installed (sudo apt install ffmpeg)")
+    session = Session(history, Coach(synth), prefs, save=args.save or not feed.is_file, clock_start=clock_start,
+                      recorder=recorder)
     tracker = PoseTracker(live=not feed.is_file)
     state = {"fullscreen": False}
     show_history = False
@@ -291,6 +348,12 @@ def run(source: str, cam, args, synth, history: History) -> str:
                 session.update(up, tracker.result_ts / 1000, t)
             if session.timer.holding:
                 show_history = False
+
+            if recorder:
+                shown = session.timer.seconds(t) or (session.result[0] if recorder.ending and session.result else 0)
+                recorder.add(clip_frame(frame, feed.mirror, shown), t)
+                for path, error in recorder.finished():
+                    toast.show(f"Video saved: {path.name}" if path else f"Video failed: {error}", 3)
 
             out = frame
             if body is not None and prefs["body"]:
@@ -354,6 +417,8 @@ def run(source: str, cam, args, synth, history: History) -> str:
                     panel.open = False
                 else:
                     break
+            elif action == "play" or k == ord("p"):
+                play_last_clip(toast)
             elif k in (9, ord("o")):
                 panel.open, show_history = not panel.open, False
             elif feed.handle_key(k, toast):
@@ -369,6 +434,8 @@ def run(source: str, cam, args, synth, history: History) -> str:
                 sized_for = None
     finally:
         session.stop(t)  # quitting in the middle of a hold still saves it
+        for path, error in recorder.close() if recorder else []:
+            print(f"Video saved: {path.name}" if path else f"Video failed: {error}")
         feed.release()
         tracker.close()
         if awake is not None:
